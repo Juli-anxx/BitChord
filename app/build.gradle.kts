@@ -174,6 +174,7 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".expressive"
             if (betaSuffix.isNotEmpty()) versionNameSuffix = "-$betaSuffix"
         }
         release {
