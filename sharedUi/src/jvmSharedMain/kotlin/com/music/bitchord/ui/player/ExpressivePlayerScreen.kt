@@ -71,8 +71,11 @@ import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.fraunces_semibold
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlin.math.PI
+import org.jetbrains.compose.resources.Font
 import kotlin.math.sin
 
 /**
@@ -86,6 +89,16 @@ import kotlin.math.sin
  * built by [NowPlayingScreen] from its own state, so they are the very same
  * surfaces the other themes use.
  */
+/**
+ * Fraunces SemiBold for the Expressive song title. The font file also lives in
+ * app/src/main/res/font/fraunces_semibold.ttf; this screen is in the sharedUi
+ * module, which cannot see the app module's R, so it loads the same file from
+ * composeResources (the pattern PlayerLyrics uses for Vazirmatn).
+ */
+@Composable
+private fun expressiveSerifFont(): FontFamily =
+    FontFamily(Font(Res.font.fraunces_semibold, FontWeight.SemiBold))
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ExpressivePlayerScreen(
@@ -218,8 +231,8 @@ internal fun ExpressivePlayerScreen(
                                     Text(
                                         text = song.title,
                                         color = ink,
-                                        fontFamily = FontFamily.Serif,
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = expressiveSerifFont(),
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 34.sp,
                                         lineHeight = 38.sp,
                                         maxLines = 1,
