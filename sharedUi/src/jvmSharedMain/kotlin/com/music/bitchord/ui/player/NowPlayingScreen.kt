@@ -2031,6 +2031,86 @@ fun NowPlayingScreen(
         MixViewOverlay(hazeState = playerHaze)
     }
 
+    // The Expressive theme is a different layout, not a backdrop: it takes
+    // the same state and callbacks this screen already holds — including the
+    // lyrics/queue toggles, the Liquid Glass dock and the overlays above —
+    // and returns before any of the layouts below. The other themes are
+    // untouched.
+    if (playerTheme == PlayerTheme.EXPRESSIVE) {
+        ExpressivePlayerScreen(
+            song = song,
+            artworkUrl = remoteArt,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            position = position,
+            durationMs = durationMs,
+            shown = shown,
+            onScrub = onScrub,
+            onScrubFinished = onScrubFinished,
+            likeStatus = likeStatus,
+            onToggleLike = onToggleLike,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            hasPrevious = hasPrevious,
+            hasNext = hasNext,
+            lyricLines = lyricsTranslation.displayedLyrics,
+            lyricsPlayhead = lyricsPlayhead,
+            lyricsUnavailable = lyricsUnavailable,
+            lyricsLoadingText = lyricsLoadingText,
+            onOpenLyrics = openLyrics,
+            lyricsOpen = lyricsOpen,
+            queueOpen = queueOpen,
+            playbackSourceLabel = playbackOriginText(song, playedBy),
+            onOpenPlaybackSource = openPlaybackOrigin,
+            dock = playerActions,
+            lyricsPane = {
+                LyricsPanel(
+                    lines = lyrics.orEmpty(),
+                    subLines = lyricsTranslation.subLines,
+                    trackKey = song.videoId,
+                    playhead = lyricsPlayhead,
+                    looking = !lyricsUnavailable,
+                    isPlaying = isPlaying && position.advancing,
+                    onSeekToLine = seekToLyric,
+                    controlsOpen = true,
+                    onRevealControls = {},
+                    onHideControls = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            },
+            queuePane = {
+                InlineQueue(
+                    queue = queue,
+                    currentIndex = queueIndex,
+                    autoplayEnabled = autoplayEnabled,
+                    controlsLocked = controlsLocked,
+                    hazeState = queueHaze,
+                    onJumpTo = onJumpTo,
+                    onRemove = onRemoveFromQueue,
+                    onMove = onMoveInQueue,
+                    onClear = onClearQueue,
+                    onSongMenu = onQueueSongMenu,
+                    onDragActiveChange = onQueueDragActiveChange,
+                    onSwipeToQueue = onQueueSwipeToQueue,
+                    undoNotice = queueUndoNotice,
+                    selection = queueSelection,
+                    onBulkAction = onQueueBulkAction,
+                    onRemoveSelected = onQueueRemoveEntries,
+                    onAddAllToPlaylist = onQueueAddAllToPlaylist,
+                    playbackControls = queuePlaybackControls,
+                    repeatMode = queueRepeatMode,
+                    presentationPending = queuePresentationPending,
+                    queueVisit = queueVisit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            },
+            overlays = playerOverlays,
+            modifier = modifier,
+        )
+        return
+    }
+
     // A landscape window — a tablet, or a phone on its side — takes an entirely
     // different shape from the portrait player below: two columns rather than
     // one, see [landscapePlayerAvailable] and [LandscapePlayerLayout].
