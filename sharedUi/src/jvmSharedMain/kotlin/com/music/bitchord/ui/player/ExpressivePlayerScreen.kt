@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
@@ -60,6 +64,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +77,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.Res
-import com.music.bitchord.sharedui.resources.fraunces_semibold
+import com.music.bitchord.sharedui.resources.fraunces_semibold_italic
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlin.math.PI
 import org.jetbrains.compose.resources.Font
@@ -97,7 +102,7 @@ import kotlin.math.sin
  */
 @Composable
 private fun expressiveSerifFont(): FontFamily =
-    FontFamily(Font(Res.font.fraunces_semibold, FontWeight.SemiBold))
+    FontFamily(Font(Res.font.fraunces_semibold_italic, FontWeight.SemiBold, FontStyle.Italic))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -130,8 +135,11 @@ internal fun ExpressivePlayerScreen(
     /** "Playing from …" caption; null hides it. */
     playbackSourceLabel: String?,
     onOpenPlaybackSource: () -> Unit,
-    /** The existing Liquid Glass dock: lyrics / output / queue. */
-    dock: @Composable () -> Unit,
+    onOpenMenu: () -> Unit,
+    onToggleLyrics: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onOpenOutput: () -> Unit,
+    accountName: String?,
     lyricsPane: @Composable () -> Unit,
     queuePane: @Composable () -> Unit,
     overlays: @Composable () -> Unit,
@@ -156,12 +164,22 @@ internal fun ExpressivePlayerScreen(
                     if (lyricsOpen) lyricsPane() else queuePane()
                 }
                 Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    dock()
+                    ExpressiveDock(
+                        lyricsOpen = lyricsOpen,
+                        queueOpen = queueOpen,
+                        ink = ink,
+                        accent = accent,
+                        onAccent = onAccent,
+                        accountName = accountName,
+                        onToggleLyrics = onToggleLyrics,
+                        onToggleQueue = onToggleQueue,
+                        onOpenOutput = onOpenOutput,
+                    )
                 }
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val artworkHeight = maxHeight * 0.46f
+                val artworkHeight = maxHeight * 0.52f
                 Column(Modifier.fillMaxSize()) {
                     // 1. Full-bleed cover, edge to edge behind the status bar,
                     //    dissolving into the artwork's own tonal colour.
@@ -233,8 +251,9 @@ internal fun ExpressivePlayerScreen(
                                         color = ink,
                                         fontFamily = expressiveSerifFont(),
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 34.sp,
-                                        lineHeight = 38.sp,
+                                        fontStyle = FontStyle.Italic,
+                                        fontSize = 40.sp,
+                                        lineHeight = 44.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.basicMarquee(),
@@ -258,19 +277,33 @@ internal fun ExpressivePlayerScreen(
                                     ),
                                     label = "expressiveStar",
                                 )
-                                Box(
-                                    Modifier.size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(ink.copy(alpha = 0.08f))
-                                        .clickable { onToggleLike() },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = if (liked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                        contentDescription = "Favourite",
-                                        tint = if (liked) accent else ink,
-                                        modifier = Modifier.size(28.dp).scale(starScale),
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onToggleLike() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (liked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                            contentDescription = "Favourite",
+                                            tint = if (liked) accent else ink,
+                                            modifier = Modifier.size(30.dp).scale(starScale),
+                                        )
+                                    }
+                                    Box(
+                                        Modifier.size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onOpenMenu() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MoreHoriz,
+                                            contentDescription = "More",
+                                            tint = ink,
+                                            modifier = Modifier.size(30.dp),
+                                        )
+                                    }
                                 }
                             }
 
@@ -346,13 +379,13 @@ internal fun ExpressivePlayerScreen(
                                 ) {
                                     ExpressiveRoundButton(
                                         enabled = hasPrevious,
-                                        ink = ink,
+                                        accent = accent,
                                         onClick = onPrevious,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.SkipPrevious,
                                             contentDescription = "Previous",
-                                            tint = ink,
+                                            tint = onAccent,
                                             modifier = Modifier.size(40.dp),
                                         )
                                     }
@@ -371,13 +404,13 @@ internal fun ExpressivePlayerScreen(
                                 ) {
                                     ExpressiveRoundButton(
                                         enabled = hasNext,
-                                        ink = ink,
+                                        accent = accent,
                                         onClick = onNext,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.SkipNext,
                                             contentDescription = "Next",
-                                            tint = ink,
+                                            tint = onAccent,
                                             modifier = Modifier.size(40.dp),
                                         )
                                     }
@@ -396,8 +429,19 @@ internal fun ExpressivePlayerScreen(
                             }
 
                             Spacer(Modifier.height(14.dp))
-                            // 4. The existing Liquid Glass dock.
-                            dock()
+                            // 4. Floating pill dock, as in the reference:
+                            // lyrics, queue and the named audio output.
+                            ExpressiveDock(
+                                lyricsOpen = lyricsOpen,
+                                queueOpen = queueOpen,
+                                ink = ink,
+                                accent = accent,
+                                onAccent = onAccent,
+                                accountName = accountName,
+                                onToggleLyrics = onToggleLyrics,
+                                onToggleQueue = onToggleQueue,
+                                onOpenOutput = onOpenOutput,
+                            )
                             Spacer(Modifier.height(10.dp))
                         }
                     }
@@ -405,6 +449,100 @@ internal fun ExpressivePlayerScreen(
             }
         }
         overlays()
+    }
+}
+
+
+/** Floating translucent pill: Letras, Cola and the named output. */
+@Composable
+private fun ExpressiveDock(
+    lyricsOpen: Boolean,
+    queueOpen: Boolean,
+    ink: Color,
+    accent: Color,
+    onAccent: Color,
+    accountName: String?,
+    onToggleLyrics: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onOpenOutput: () -> Unit,
+) {
+    val outputName = rememberAudioOutputName(accountName)
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(999.dp))
+            .background(ink.copy(alpha = 0.08f))
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        ExpressiveDockItem(
+            label = "Letras",
+            selected = lyricsOpen,
+            ink = ink,
+            accent = accent,
+            onAccent = onAccent,
+            onClick = onToggleLyrics,
+        ) {
+            Icon(Icons.Rounded.Lyrics, contentDescription = null, tint = it, modifier = Modifier.size(20.dp))
+        }
+        ExpressiveDockItem(
+            label = "Cola",
+            selected = queueOpen,
+            ink = ink,
+            accent = accent,
+            onAccent = onAccent,
+            onClick = onToggleQueue,
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, tint = it, modifier = Modifier.size(20.dp))
+        }
+        Row(
+            Modifier.clip(RoundedCornerShape(999.dp))
+                .background(ink.copy(alpha = 0.12f))
+                .clickable { onOpenOutput() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(Icons.Rounded.Headphones, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+            Text(
+                text = outputName,
+                color = ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveDockItem(
+    label: String,
+    selected: Boolean,
+    ink: Color,
+    accent: Color,
+    onAccent: Color,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    val content = if (selected) onAccent else ink
+    Row(
+        Modifier.clip(RoundedCornerShape(999.dp))
+            .background(if (selected) accent else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        icon(content)
+        Text(
+            text = label,
+            color = content,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -443,7 +581,7 @@ private fun ExpressiveTopBar(
 @Composable
 private fun ExpressiveRoundButton(
     enabled: Boolean,
-    ink: Color,
+    accent: Color,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -459,7 +597,7 @@ private fun ExpressiveRoundButton(
         Modifier.size(84.dp)
             .scale(scale)
             .clip(CircleShape)
-            .background(ink.copy(alpha = if (enabled) 0.12f else 0.05f))
+            .background(accent.copy(alpha = if (enabled) 1f else 0.45f))
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {

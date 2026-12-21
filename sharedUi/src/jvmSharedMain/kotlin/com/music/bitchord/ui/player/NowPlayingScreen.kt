@@ -2063,7 +2063,11 @@ fun NowPlayingScreen(
             queueOpen = queueOpen,
             playbackSourceLabel = playbackOriginText(song, playedBy),
             onOpenPlaybackSource = openPlaybackOrigin,
-            dock = playerActions,
+            onOpenMenu = onOpenMenu,
+            onToggleLyrics = toggleLyrics,
+            onToggleQueue = toggleQueue,
+            onOpenOutput = openAudioOutput,
+            accountName = accountName,
             lyricsPane = {
                 LyricsPanel(
                     lines = lyrics.orEmpty(),
