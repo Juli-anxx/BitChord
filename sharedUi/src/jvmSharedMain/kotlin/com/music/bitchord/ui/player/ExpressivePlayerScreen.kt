@@ -39,6 +39,9 @@ import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,6 +155,57 @@ internal fun ExpressivePlayerScreen(
     val ink = palette.onBackground
     val inkVariant = palette.onBackgroundVariant
 
+    // Material 3 Expressive, seeded by the cover: the whole player — controls,
+    // dock, lyrics and queue panes — runs on a colour scheme derived from the
+    // artwork palette, so every song re-tints the surface in its own hues.
+    // rememberArtworkPalette already crossfades between songs.
+    val expressiveScheme = if (background.luminance() < 0.5f) {
+        darkColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            primaryContainer = palette.elevated,
+            onPrimaryContainer = ink,
+            secondary = palette.wash,
+            onSecondary = ink,
+            secondaryContainer = palette.elevated,
+            onSecondaryContainer = ink,
+            background = background,
+            onBackground = ink,
+            surface = background,
+            onSurface = ink,
+            surfaceVariant = palette.elevated,
+            onSurfaceVariant = inkVariant,
+            outline = palette.divider,
+        )
+    } else {
+        lightColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            primaryContainer = palette.elevated,
+            onPrimaryContainer = ink,
+            secondary = palette.wash,
+            onSecondary = ink,
+            secondaryContainer = palette.elevated,
+            onSecondaryContainer = ink,
+            background = background,
+            onBackground = ink,
+            surface = background,
+            onSurface = ink,
+            surfaceVariant = palette.elevated,
+            onSurfaceVariant = inkVariant,
+            outline = palette.divider,
+        )
+    }
+    MaterialTheme(
+        colorScheme = expressiveScheme,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(24.dp),
+            large = RoundedCornerShape(32.dp),
+            extraLarge = RoundedCornerShape(40.dp),
+        ),
+    ) {
     Box(modifier.fillMaxSize().background(background)) {
         if (lyricsOpen || queueOpen) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -310,9 +364,10 @@ internal fun ExpressivePlayerScreen(
                             Spacer(Modifier.height(10.dp))
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(palette.elevated.copy(alpha = 0.55f))
                                     .clickable { onOpenLyrics() }
-                                    .padding(vertical = 4.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.weight(1f)) {
@@ -449,6 +504,7 @@ internal fun ExpressivePlayerScreen(
             }
         }
         overlays()
+    }
     }
 }
 
