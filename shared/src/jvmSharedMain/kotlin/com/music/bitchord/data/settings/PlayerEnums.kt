@@ -37,6 +37,13 @@ enum class PlayerTheme {
 
     /** The cover blurred across the whole screen, as the lyrics and queue are. */
     SIMPLE,
+
+    /**
+     * A different player altogether, not just a backdrop: full-bleed cover
+     * dissolving into its own tonal colour, sculptural asymmetric controls
+     * and a wavy seekbar. See ExpressivePlayerScreen.
+     */
+    EXPRESSIVE,
 }
 
 /** The surface that was last open inside the expanded player. */
