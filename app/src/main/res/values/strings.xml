@@ -405,9 +405,11 @@
     <string name="player_theme_default">Default</string>
     <string name="player_theme_legacy">Legacy</string>
     <string name="player_theme_simple">Simple</string>
+    <string name="player_theme_expressive">Expressive</string>
     <string name="player_theme_default_subtitle">The cover\'s own colours carry on below it</string>
     <string name="player_theme_simple_subtitle">A soft blur of the cover behind the whole player</string>
     <string name="player_theme_legacy_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
+    <string name="player_theme_expressive_subtitle">Full-bleed cover, sculptural controls and a wavy seekbar</string>
     <string name="animated_cover_art">Animated cover art</string>
     <string name="disable_artist_video">Disable artist\'s looping video</string>
     <string name="disable_artist_video_subtitle">Shows a still photo instead of the looping video on artist pages and Home top picks</string>
