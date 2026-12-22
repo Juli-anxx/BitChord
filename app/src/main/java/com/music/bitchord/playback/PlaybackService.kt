@@ -245,6 +245,13 @@ const val ACTION_TOGGLE_FAVORITE = "com.music.bitchord.action.TOGGLE_FAVORITE"
 /** Session command used by the media notification's and the 4×1 widget's Shuffle button. */
 const val ACTION_TOGGLE_SHUFFLE = "com.music.bitchord.action.TOGGLE_SHUFFLE"
 
+/**
+ * Metadata extras key carrying the current lyric line's word
+ * timings for Julian's dynamic capsule (word-by-word sweep).
+ * See encodeLyricTiming for the wire format.
+ */
+const val CAPSULE_LYRIC_WORDS_KEY = "com.julian.capsula.lyric.words.v1"
+
 /** Session actions exposed to Android Auto for the track that is playing. */
 const val ACTION_START_STATION = "com.music.bitchord.action.START_STATION"
 /** The car's Listen Together controls: start a party here, or leave the one this phone is in. */
@@ -1227,6 +1234,11 @@ class PlaybackService : MediaLibraryService() {
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the next one. */
     private var serviceLyricsFor: String? = null
     private var lastPublishedSubtitle: String? = null
+    // Capsule word-by-word lyric timing (Julian's fork): the current
+    // line's word/syllable timings, encoded for metadata extras so
+    // his dynamic capsule can sweep and glow the sung word. Null
+    // whenever the subtitle is the artist instead of a lyric line.
+    private var lastPublishedLyricTiming: String? = null
     private var lyricsTickerJob: Job? = null
 
     /**
@@ -2415,7 +2427,9 @@ class PlaybackService : MediaLibraryService() {
         cast = speakers,
         onShuffleRequest = ::toggleShuffleFromSession,
         onLockedRefusal = ::reportPartyLocked,
-    ) { lastPublishedSubtitle }
+        getSubtitle = { lastPublishedSubtitle },
+        getLyricTiming = { lastPublishedLyricTiming },
+    )
 
     /**
      * Moves the controller-visible facade to the new deck. MediaSession keeps
@@ -9534,6 +9548,40 @@ class PlaybackService : MediaLibraryService() {
         updateLyricSubtitle()
     }
 
+    /**
+     * Encodes one line's word timings for Julian's dynamic capsule,
+     * which reads them from the session metadata extras and sweeps
+     * the line word by word with a glow on the sung word. Format:
+     * v1|lineStartMs|lineEndMs|word;word;... where a word is
+     * startMs,endMs,charStart,charEnd[,syllable+...] and a syllable
+     * is startMs:endMs:charStart:charEnd. Char ranges index into
+     * the line text. Line-synced lines carry no words; the capsule
+     * sweeps those across the line window instead.
+     */
+    private fun encodeLyricTiming(lines: List<LyricLine>, idx: Int): String? {
+        val line = lines.getOrNull(idx) ?: return null
+        if (line.isGap || line.text.isBlank()) return null
+        val nextStart = lines.getOrNull(idx + 1)?.timeMs
+        val lastWordEnd = line.words.lastOrNull()?.endMs
+        val lineEnd = line.sungUntilMs ?: nextStart ?: lastWordEnd
+            ?: (line.timeMs + 3_000L)
+        val words = line.words.mapIndexed { i, word ->
+            val span = line.wordSpans.getOrNull(i)
+            val charStart = span?.first ?: 0
+            val charEnd = span?.last?.plus(1) ?: word.text.length
+            val syllables = word.syllables.joinToString("+") { syl ->
+                "${syl.startMs}:${syl.endMs}:" +
+                    "${charStart + syl.startChar}:${charStart + syl.endChar}"
+            }
+            buildString {
+                append(word.startMs).append(',').append(word.endMs)
+                append(',').append(charStart).append(',').append(charEnd)
+                if (syllables.isNotEmpty()) append(',').append(syllables)
+            }
+        }.joinToString(";")
+        return "v1|${line.timeMs}|$lineEnd|$words"
+    }
+
     private fun updateLyricSubtitle() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
@@ -9545,10 +9593,12 @@ class PlaybackService : MediaLibraryService() {
         // on a car screen is the distraction its guidelines ask apps to avoid anyway.
         // The lock screen and notification read the same session, so they show the artist
         // too while a car is connected, and the lyric line again once it's gone.
+        var lyricTimingText: String? = null
         val subtitleText = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
+                lyricTimingText = encodeLyricTiming(lines, idx)
                 "♪ ${currentLine.text}"
             } else {
                 currentSong.artist
@@ -9560,12 +9610,22 @@ class PlaybackService : MediaLibraryService() {
         val wanted = MediaMetadata.Builder()
             .setTitle(currentSong.playbackSource)
             .setSubtitle(subtitleText)
+            .setExtras(Bundle().apply {
+                if (lyricTimingText != null) {
+                    putString(CAPSULE_LYRIC_WORDS_KEY, lyricTimingText)
+                }
+            })
             .build()
         // Also when the deck holds something else: each ExoPlayer deck keeps its own playlist
         // metadata, so a crossfade, a Revert or an output rebuild hands the session a stale
         // queue title even when the subtitle (in a car, the artist) hasn't moved.
-        if (subtitleText != lastPublishedSubtitle || exoPlayer.playlistMetadata != wanted) {
+        val deckStale = exoPlayer.playlistMetadata.title != wanted.title ||
+            exoPlayer.playlistMetadata.subtitle != wanted.subtitle
+        if (subtitleText != lastPublishedSubtitle ||
+            lyricTimingText != lastPublishedLyricTiming || deckStale
+        ) {
             lastPublishedSubtitle = subtitleText
+            lastPublishedLyricTiming = lyricTimingText
             // The playlist metadata is only the trigger here: changing it makes the
             // session re-read SessionPlayer.getMediaMetadata, which carries the line.
             // It is also the queue's title in Android Auto, so it holds the queue's
@@ -9631,6 +9691,7 @@ class PlaybackService : MediaLibraryService() {
         /** A locked listener's action was refused here; tell them why. */
         private val onLockedRefusal: () -> Unit,
         private val getSubtitle: () -> String?,
+        private val getLyricTiming: () -> String? = { null },
     ) : ForwardingPlayer(player), CastSink {
 
         // The listeners registered through this wrapper, kept so the receiver's
@@ -10182,11 +10243,19 @@ class PlaybackService : MediaLibraryService() {
             val base = wrappedPlayer.mediaMetadata
             // Nothing queued, nothing to caption: the last track's line stays with it.
             val subtitle = getSubtitle()?.takeIf { wrappedPlayer.currentMediaItem != null }
-            return if (!subtitle.isNullOrBlank()) {
-                base.buildUpon().setSubtitle(subtitle).build()
-            } else {
-                base
+            val lyricTiming = getLyricTiming()
+                ?.takeIf { wrappedPlayer.currentMediaItem != null }
+            if (subtitle.isNullOrBlank() && lyricTiming == null) return base
+            val builder = base.buildUpon()
+            if (!subtitle.isNullOrBlank()) builder.setSubtitle(subtitle)
+            if (lyricTiming != null) {
+                builder.setExtras(
+                    Bundle(base.extras ?: Bundle.EMPTY).apply {
+                        putString(CAPSULE_LYRIC_WORDS_KEY, lyricTiming)
+                    },
+                )
             }
+            return builder.build()
         }
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
